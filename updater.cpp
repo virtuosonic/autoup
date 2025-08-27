@@ -13,6 +13,7 @@
 //std
 #include <exception>
 #include <format>
+#include <filesystem>
 
 using namespace std;
 
@@ -83,8 +84,8 @@ void Updater::onReply(QNetworkReply *reply) {
 		QNetworkReply *dl = m_manager->get(QNetworkRequest(QUrl(installerUrl)));
 		connect(dl, &QNetworkReply::finished, this, [=]() {
 			//save to temporary directory
-
-			QFile file("update_installer.exe");
+			const auto filename = filesystem::temp_directory_path() / "update_installer.exe";
+			QFile file(filename);
 			if (!file.open(QIODevice::WriteOnly)) {
 				qWarning() << "Failed to save installer.";
 				QCoreApplication::quit();
@@ -95,7 +96,7 @@ void Updater::onReply(QNetworkReply *reply) {
 			dl->deleteLater();
 
 			qDebug() << "Installer downloaded. Running silently...";
-			QProcess::startDetached("update_installer.exe", {"/S"});
+			QProcess::startDetached(QString::fromStdString(filename.string()), {"/S"});
 			QCoreApplication::quit();
 		});
 	}
