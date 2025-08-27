@@ -3,6 +3,7 @@
 
 #include <QNetworkAccessManager>
 
+namespace virtuosonic {
 
 class Updater : public QObject {
 	Q_OBJECT
@@ -15,7 +16,8 @@ private slots:
 private:
 	QNetworkAccessManager *m_manager;
 	QString m_currentVersion;
-	QUrl m_updateUrl;
 };
+
+} // namespace virtuosonic
 
 #endif // UPDATER_H

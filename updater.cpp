@@ -1,5 +1,7 @@
 #include "updater.h"
 
+//qt
+#include <QCoreApplication>
 #include <QNetworkReply>
 #include <QNetworkRequest>
 #include <QFile>
@@ -7,13 +9,18 @@
 #include <QJsonObject>
 #include <QProcess>
 #include <QDebug>
+
+//std
 #include <exception>
 #include <format>
 
 using namespace std;
 
-Updater::Updater(const QString &configPath, QObject *parent)
-	: QObject(parent), m_manager(new QNetworkAccessManager(this))
+namespace virtuosonic {
+
+Updater::Updater(const QString &configPath, QObject *parent) :
+	QObject(parent),
+	m_manager(new QNetworkAccessManager(this))
 {
 	// Load local config (current version + updateUrl)
 	QFile configFile(configPath);
@@ -32,34 +39,35 @@ Updater::Updater(const QString &configPath, QObject *parent)
 
 	QJsonObject configObj = configDoc.object();
 	m_currentVersion = configObj["version"].toString();
-	m_updateUrl = QUrl(configObj["updateUrl"].toString());
+	auto updateUrl = QUrl(configObj["updateUrl"].toString());
 
-	if (m_currentVersion.isEmpty() || !m_updateUrl.isValid()) {
+	if (m_currentVersion.isEmpty() || !updateUrl.isValid()) {
 		qWarning() << "Missing fields in config.json";
 		exit(1);
 		return;
 	}
 
 	qDebug() << "Current version:" << m_currentVersion;
-	qDebug() << "Fetching update info from:" << m_updateUrl;
+	qDebug() << "Fetching update info from:" << updateUrl;
 
 	connect(m_manager, &QNetworkAccessManager::finished, this, &Updater::onReply);
-	m_manager->get(QNetworkRequest(m_updateUrl));
+	m_manager->get(QNetworkRequest(updateUrl));
 }
 
 void Updater::onReply(QNetworkReply *reply) {
 	if (reply->error() != QNetworkReply::NoError)
 	{
 		qWarning() << "Error fetching update info:" << reply->errorString();
-		// @todo error signal
-
+		QCoreApplication::quit();
 		return;
 	}
 
 	QJsonDocument doc = QJsonDocument::fromJson(reply->readAll());
 	if (!doc.isObject())
 	{
-		throw(runtime_error("Invalid config JSON."));
+		qWarning() << "Invalid config JSON.";
+		QCoreApplication::quit();
+		return;
 	}
 
 	QJsonObject obj = doc.object();
@@ -68,11 +76,14 @@ void Updater::onReply(QNetworkReply *reply) {
 
 	qDebug() << "Latest version:" << latestVersion;
 
-	if (latestVersion > m_currentVersion) {
+	if (latestVersion > m_currentVersion)
+	{
 		qDebug() << "Update available, downloading installer...";
 
 		QNetworkReply *dl = m_manager->get(QNetworkRequest(QUrl(installerUrl)));
 		connect(dl, &QNetworkReply::finished, this, [=]() {
+			//save to temporary directory
+
 			QFile file("update_installer.exe");
 			if (!file.open(QIODevice::WriteOnly)) {
 				qWarning() << "Failed to save installer.";
@@ -87,8 +98,12 @@ void Updater::onReply(QNetworkReply *reply) {
 			QProcess::startDetached("update_installer.exe", {"/S"});
 			QCoreApplication::quit();
 		});
-	} else {
+	}
+	else
+	{
 		qDebug() << "No update required.";
 		QCoreApplication::quit();
 	}
 }
+
+} // namespace virtuosonic
