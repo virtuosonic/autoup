@@ -55,19 +55,23 @@ Updater::Updater(const QString &configPath, QObject *parent) :
 	m_manager->get(QNetworkRequest(updateUrl));
 }
 
+void Updater::runInstaller()
+{
+	QProcess::startDetached(m_installerFilename, {"/S"});
+}
+
 void Updater::onReply(QNetworkReply *reply) {
 	if (reply->error() != QNetworkReply::NoError)
 	{
 		qWarning() << "Error fetching update info:" << reply->errorString();
-		QCoreApplication::quit();
+		emit errorOccurred("Error fetching update info: " + reply->errorString());
 		return;
 	}
 
 	QJsonDocument doc = QJsonDocument::fromJson(reply->readAll());
 	if (!doc.isObject())
 	{
-		qWarning() << "Invalid config JSON.";
-		QCoreApplication::quit();
+		emit errorOccurred("Invalid update.json");
 		return;
 	}
 
@@ -88,7 +92,7 @@ void Updater::onReply(QNetworkReply *reply) {
 			QFile file(filename);
 			if (!file.open(QIODevice::WriteOnly)) {
 				qWarning() << "Failed to save installer.";
-				QCoreApplication::quit();
+				emit errorOccurred("Failed to save installer.");
 				return;
 			}
 			file.write(dl->readAll());
@@ -96,14 +100,14 @@ void Updater::onReply(QNetworkReply *reply) {
 			dl->deleteLater();
 
 			qDebug() << "Installer downloaded. Running silently...";
-			QProcess::startDetached(QString::fromStdString(filename.string()), {"/S"});
-			QCoreApplication::quit();
+			m_installerFilename = QString::fromStdString(filename.string());
+			emit updateAvailable(latestVersion);
 		});
 	}
 	else
 	{
 		qDebug() << "No update required.";
-		QCoreApplication::quit();
+		emit noUpdateAvailable();
 	}
 }
 

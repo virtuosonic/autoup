@@ -13,12 +13,18 @@ find_package(Qt6 REQUIRED COMPONENTS Core Network)
 
 qt_standard_project_setup(REQUIRES 6.8)
 
+add_library(updater STATIC
+  updater.h updater.cpp
+)
+
+target_link_libraries(updater Qt6::Core Qt6::Network)
+
 add_executable(autoup
   main.cpp
   README.md
-  updater.h updater.cpp
 )
 target_link_libraries(autoup Qt6::Core Qt6::Network)
+target_link_libraries(autoup updater)
 
 include(GNUInstallDirs)
 install(TARGETS autoup

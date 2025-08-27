@@ -9,13 +9,19 @@ class Updater : public QObject {
 	Q_OBJECT
 public:
 	explicit Updater(const QString &configPath, QObject *parent = nullptr);
-
+	void runInstaller();
+signals:
+	void updateAvailable(const QString &newVersion);
+	void noUpdateAvailable();
+	void errorOccurred(const QString &errorString);
 private slots:
 	void onReply(QNetworkReply *reply);
+
 
 private:
 	QNetworkAccessManager *m_manager;
 	QString m_currentVersion;
+	QString m_installerFilename;
 };
 
 } // namespace virtuosonic
