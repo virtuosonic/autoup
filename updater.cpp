@@ -9,7 +9,7 @@
 #include <QJsonObject>
 #include <QProcess>
 #include <QDebug>
-
+#include <QRestReply>
 //std
 #include <exception>
 #include <format>
@@ -21,7 +21,8 @@ namespace virtuosonic {
 
 Updater::Updater(const QString &configPath, QObject *parent) :
 	QObject(parent),
-	m_manager(new QNetworkAccessManager(this))
+	m_manager(new QNetworkAccessManager(this)),
+	m_mgr(new QRestAccessManager(m_manager,this))
 {
 	// Load local config (current version + updateUrl)
 	QFile configFile(configPath);
@@ -51,8 +52,8 @@ Updater::Updater(const QString &configPath, QObject *parent) :
 	qDebug() << "Current version:" << m_currentVersion;
 	qDebug() << "Fetching update info from:" << updateUrl;
 
-	connect(m_manager, &QNetworkAccessManager::finished, this, &Updater::onReply);
-	m_manager->get(QNetworkRequest(updateUrl));
+	//connect(m_manager, &QNetworkAccessManager::finished, this, &Updater::onReply);
+	m_mgr->get(QNetworkRequest(updateUrl), QByteArray{},this,&Updater::onReply);
 }
 
 void Updater::runInstaller()
@@ -60,15 +61,15 @@ void Updater::runInstaller()
 	QProcess::startDetached(m_installerFilename, {"/S"});
 }
 
-void Updater::onReply(QNetworkReply *reply) {
-	if (reply->error() != QNetworkReply::NoError)
+void Updater::onReply(QRestReply &reply) {
+	if (reply.error() != QNetworkReply::NoError)
 	{
-		qWarning() << "Error fetching update info:" << reply->errorString();
-		emit errorOccurred("Error fetching update info: " + reply->errorString());
+		qWarning() << "Error fetching update info:" << reply.errorString();
+		emit errorOccurred("Error fetching update info: " + reply.errorString());
 		return;
 	}
 
-	QJsonDocument doc = QJsonDocument::fromJson(reply->readAll());
+	QJsonDocument doc =  *reply.readJson();
 	if (!doc.isObject())
 	{
 		emit errorOccurred("Invalid update.json");
@@ -83,10 +84,9 @@ void Updater::onReply(QNetworkReply *reply) {
 
 	if (latestVersion > m_currentVersion)
 	{
-		qDebug() << "Update available, downloading installer...";
+		qDebug() << "Update available, downloading installer..." << installerUrl;
 
-		QNetworkReply *dl = m_manager->get(QNetworkRequest(QUrl(installerUrl)));
-		connect(dl, &QNetworkReply::finished, this, [=]() {
+		m_mgr->get(QNetworkRequest(QUrl(installerUrl)),this, [=,this](QRestReply &reply) {
 			//save to temporary directory
 			const auto filename = filesystem::temp_directory_path() / "update_installer.exe";
 			QFile file(filename);
@@ -95,14 +95,14 @@ void Updater::onReply(QNetworkReply *reply) {
 				emit errorOccurred("Failed to save installer.");
 				return;
 			}
-			file.write(dl->readAll());
+			file.write(reply.readBody());
 			file.close();
-			dl->deleteLater();
 
-			qDebug() << "Installer downloaded. Running silently...";
 			m_installerFilename = QString::fromStdString(filename.string());
+			qDebug() << "saved installer in " << m_installerFilename;
 			emit updateAvailable(latestVersion);
 		});
+
 	}
 	else
 	{

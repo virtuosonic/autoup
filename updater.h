@@ -2,6 +2,7 @@
 #define UPDATER_H
 
 #include <QNetworkAccessManager>
+#include <QRestAccessManager>
 
 namespace virtuosonic {
 
@@ -15,11 +16,12 @@ signals:
 	void noUpdateAvailable();
 	void errorOccurred(const QString &errorString);
 private slots:
-	void onReply(QNetworkReply *reply);
+	void onReply(QRestReply &reply);
 
 
 private:
 	QNetworkAccessManager *m_manager;
+	QRestAccessManager* m_mgr;
 	QString m_currentVersion;
 	QString m_installerFilename;
 };
