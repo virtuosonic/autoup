@@ -22,3 +22,12 @@ It tells the updater what the latest version is and where to download the instal
   // "releaseNotes": "https://example.com/release-notes"  // link to changelog
 }
 ```
+
+## TODO
+- tests
+- cli option (QCommandLineParser)
+- modes
+    - one shot
+	- background 
+	- print temp install file
+	
